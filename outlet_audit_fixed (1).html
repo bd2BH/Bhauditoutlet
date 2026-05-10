@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Outlet Audit System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.0/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --surface-2: #f4f4f4;
+    --border: #e0e0e0;
+    --text: #1a1a1a;
+    --text-dim: #6b6b6b;
+    --accent: #1a1a1a;
+    --accent-2: #404040;
+    --green: #2d8a4e;
+    --red: #c43d3d;
+    --yellow: #b8860b;
+    --na: #7a5c00;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  button, .type-option, .tab { -webkit-tap-highlight-color: rgba(255, 181, 71, 0.2); cursor: pointer; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+    font-size: 15px;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(0,0,0,0.03), transparent 50%),
+      radial-gradient(circle at 80% 100%, rgba(0,0,0,0.02), transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .app { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding: 0 0 100px; }
+
+  header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    text-align: center;
+  }
+  .logo-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .brand-logo { height: 36px; width: auto; object-fit: contain; opacity: 0.92; flex-shrink: 0; }
+  .brand-logo-wide { height: 32px; }
+  h1 { font-family: 'Georgia', serif; font-size: 22px; font-weight: 400; letter-spacing: -0.01em; }
+  .subtitle { color: var(--text-dim); font-size: 12px; margin-top: 4px; }
+
+  .tabs {
+    display: flex; gap: 4px;
+    padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 10px 16px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-count {
+    display: inline-block;
+    background: var(--surface-2);
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    margin-left: 6px;
+  }
+
+  .view { padding: 20px; display: none; }
+  .view.active { display: block; }
+
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="date"], textarea, select {
+    width: 100%;
+    padding: 11px 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; }
+
+  .type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .type-option {
+    padding: 14px 8px;
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .type-option.selected { border-color: var(--accent); background: rgba(255,181,71,0.08); }
+  .type-option .icon { font-size: 22px; margin-bottom: 4px; }
+  .type-option .name { font-weight: 600; font-size: 13px; }
+  .type-option .count { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+
+  .section-block { margin-bottom: 24px; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 24px 0 12px;
+    font-family: 'Georgia', serif;
+    font-size: 18px;
+    color: var(--accent);
+  }
+  .section-title::before { content: ''; width: 3px; height: 18px; background: var(--accent); }
+  .section-title:first-child { margin-top: 0; }
+
+  .item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .item-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .item-num { font-family: 'Georgia', serif; font-size: 13px; color: var(--text-dim); flex-shrink: 0; min-width: 28px; }
+  .item-text { font-size: 14px; flex: 1; line-height: 1.45; white-space: pre-wrap; }
+  .item-status { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--border); margin-top: 6px; }
+  .item-status.scored { background: var(--green); }
+  .item-status.na { background: var(--yellow); }
+
+  .score-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .score-btn {
+    padding: 10px 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .score-btn:active { transform: scale(0.95); }
+  .score-btn.selected { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .score-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: -2px;
+    margin-bottom: 8px;
+    padding: 0 4px;
+  }
+  .na-btn {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-dim);
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 8px;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .na-btn.na-selected {
+    background: rgba(184,134,11,0.1);
+    border-color: var(--yellow);
+    color: var(--na);
+    font-weight: 600;
+  }
+
+  .item-extras { display: flex; gap: 8px; flex-wrap: wrap; }
+  .extra-btn {
+    padding: 6px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .extra-btn.has-content { color: var(--accent); border-color: var(--accent); }
+  .extras-content { margin-top: 10px; display: none; }
+  .extras-content.show { display: block; }
+  .extras-content textarea { margin-bottom: 8px; font-size: 13px; }
+  .photo-input { display: none; }
+  .photo-preview { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .photo-thumb { width: 60px; height: 60px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); }
+  .photo-wrap { position: relative; }
+  .photo-remove {
+    position: absolute; top: -5px; right: -5px;
+    background: var(--red); color: white;
+    width: 18px; height: 18px; border-radius: 50%;
+    border: none; font-size: 10px; cursor: pointer; line-height: 1;
+  }
+
+  .btn {
+    width: 100%; padding: 14px; border: none;
+    border-radius: 10px; font-family: inherit;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; margin-top: 8px;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--surface); color: var(--red); border: 1px solid var(--border); }
+  .btn-sm { width: auto; padding: 8px 14px; font-size: 13px; margin-top: 0; }
+
+  .progress-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 12px 20px; z-index: 100; display: none;
+  }
+  .progress-bar.show { display: block; }
+  .progress-info { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: var(--text-dim); }
+  .progress-track { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.3s; }
+
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-align: center; margin-bottom: 16px; }
+  .score-circle {
+    width: 140px; height: 140px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin: 0 auto 16px; position: relative;
+  }
+  .score-circle svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .score-num { font-family: 'Georgia', serif; font-size: 42px; font-weight: 400; }
+  .score-out { font-size: 13px; color: var(--text-dim); }
+  .verdict {
+    display: inline-block; padding: 6px 16px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .verdict.pass { background: rgba(45,138,78,0.12); color: var(--green); border: 1px solid rgba(45,138,78,0.3); }
+  .verdict.fail { background: rgba(196,61,61,0.12); color: var(--red); border: 1px solid rgba(196,61,61,0.3); }
+
+  .breakdown { text-align: left; }
+  .breakdown-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-cat { font-size: 13px; }
+  .breakdown-score { font-weight: 600; font-size: 13px; }
+
+  .history-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 8px; cursor: pointer; }
+  .history-item:active { background: var(--surface-2); }
+  .history-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .history-outlet { font-weight: 600; font-size: 15px; }
+  .history-meta { font-size: 12px; color: var(--text-dim); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.3; }
+
+  .sig-wrap { background: white; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; overflow: hidden; height: 120px; }
+  canvas { display: block; width: 100%; height: 120px; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .sig-row { display: flex; gap: 8px; }
+  .sig-row .btn { margin-top: 0; padding: 8px 12px; font-size: 13px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: none; align-items: center; justify-content: center; }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 14px; padding: 24px;
+    width: calc(100% - 40px); max-width: 400px; max-height: 80vh; overflow-y: auto;
+  }
+  .modal h3 { margin-bottom: 8px; }
+  .modal p { color: var(--text-dim); font-size: 14px; margin-bottom: 16px; }
+
+  .toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: white; padding: 10px 20px;
+    border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; z-index: 300; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Dashboard styles */
+  /* ===== DASHBOARD ===== */
+  .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 8px; }
+  .dash-title { font-family: 'Georgia', serif; font-size: 20px; }
+  .dash-subtitle { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .dash-actions { display: flex; gap: 8px; }
+
+  .dash-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 12px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .stat-card.total::before { background: var(--accent); }
+  .stat-card.passed::before { background: var(--green); }
+  .stat-card.avg::before { background: #4a90d9; }
+  .stat-num { font-family: 'Georgia', serif; font-size: 30px; line-height: 1; }
+  .stat-num.green { color: var(--green); }
+  .stat-num.blue { color: #4a90d9; }
+  .stat-label { font-size: 10px; color: var(--text-dim); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .dash-filters {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px;
+  }
+  .dash-filters select { flex: 1; min-width: 120px; padding: 8px 10px; font-size: 13px; border-radius: 7px; }
+  .dash-filters input { flex: 2; min-width: 130px; padding: 8px 10px; font-size: 13px; border-radius: 7px; }
+
+  .dash-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  .dash-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dash-table th { background: var(--surface-2); padding: 10px 14px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-dim); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .dash-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .dash-table tbody tr:last-child td { border-bottom: none; }
+  .dash-table tbody tr:hover td { background: var(--surface-2); cursor: pointer; }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; }
+  .badge-pass { background: rgba(45,138,78,0.12); color: var(--green); }
+  .badge-fail { background: rgba(196,61,61,0.12); color: var(--red); }
+
+  .score-bar-wrap { width: 50px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+  .score-bar-fill { height: 100%; border-radius: 3px; }
+
+  .dl-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 6px; font-size: 11px; font-weight: 500; color: var(--text-dim);
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .dl-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .detail-score-box { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding: 16px; background: var(--surface-2); border-radius: 10px; }
+  .detail-pct { font-family: 'Georgia', serif; font-size: 40px; line-height: 1; }
+  .detail-meta { flex: 1; }
+  .detail-meta .dlabel { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .detail-meta .dvalue { font-size: 13px; font-weight: 500; margin-top: 2px; }
+
+  .section-bar-row { margin-bottom: 10px; }
+  .section-bar-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); margin-bottom: 4px; }
+  .section-bar-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .section-bar-fill { height: 100%; border-radius: 3px; }
+
+  .item-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; gap: 8px; }
+  .item-row:last-child { border-bottom: none; }
+  .item-row-text { flex: 1; color: var(--text-dim); line-height: 1.4; }
+  .item-row-score { flex-shrink: 0; font-weight: 700; font-size: 13px; min-width: 28px; text-align: right; }
+
+  .setup-banner {
+    background: linear-gradient(135deg, rgba(184,134,11,0.08), rgba(184,134,11,0.03));
+    border: 1px solid rgba(184,134,11,0.25);
+    border-radius: 12px; padding: 18px; margin-bottom: 16px; font-size: 13px;
+  }
+  .setup-banner code { background: var(--surface-2); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo-row">
+      <img src="" alt="The Industry" id="logo-industry" class="brand-logo brand-logo-wide">
+      <img src="" alt="Pokok" id="logo-pokok" class="brand-logo">
+      <img src="" alt="Ginger" id="logo-ginger" class="brand-logo">
+    </div>
+    <h1>Outlet Audit</h1>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="new">New Audit</button>
+    <button class="tab" data-tab="history">History <span class="tab-count" id="histCount">0</span></button>
+    <button class="tab" data-tab="dashboard">Dashboard</button>
+  </div>
+
+  <div class="view active" id="view-new">
+    <div id="setup-screen">
+      <div class="setup-card">
+        <div class="field">
+          <label>Brand / Audit Type</label>
+          <div class="type-grid">
+            <div class="type-option selected" data-type="foh">
+              <div class="name">FOH</div>
+              <div class="count" id="fohCount">— items</div>
+            </div>
+            <div class="type-option" data-type="boh">
+              <div class="name">BOH</div>
+              <div class="count" id="bohCount">— items</div>
+            </div>
+            <div class="type-option" data-type="all">
+              <div class="name">ALL</div>
+              <div class="count" id="allCount">— items</div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Outlet Name</label>
+          <input type="text" id="outletName" placeholder="e.g. KL Sentral Branch">
+        </div>
+        <div class="field">
+          <label>Auditor Name</label>
+          <input type="text" id="auditBy" placeholder="Your name">
+        </div>
+        <div class="field">
+          <label>PIC Name (Outlet Manager)</label>
+          <input type="text" id="picName" placeholder="Person in charge">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="auditDate">
+        </div>
+        <button class="btn btn-primary" onclick="startAudit()">Start Audit →</button>
+      </div>
+    </div>
+    <div id="audit-screen" style="display:none;"></div>
+    <div id="result-screen" style="display:none;"></div>
+  </div>
+
+  <div class="view" id="view-history">
+    <div id="history-list"></div>
+  </div>
+
+  <div class="view" id="view-dashboard">
+    <div id="dashboard-content">
+      <div class="empty-state"><div class="icon">⚙️</div><div>Loading dashboard...</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="progress-bar" id="progressBar">
+  <div class="progress-info">
+    <span id="progressText">0 / 0 answered</span>
+    <span id="progressPct">0%</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-secondary" id="modalCancel" style="margin:0;">Cancel</button>
+      <button class="btn btn-primary" id="modalOk" style="margin:0;">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="photoModal">
+  <div class="modal">
+    <h3>Add Photo</h3>
+    <p>Select photo source:</p>
+    <button class="btn btn-primary" id="photoCamBtn" style="margin:0 0 8px;">📷 Take Photo (Camera)</button>
+    <button class="btn btn-primary" id="photoGalBtn" style="margin:0 0 8px;">🖼️ Choose from Gallery</button>
+    <button class="btn btn-secondary" id="photoCancelBtn" style="margin:0;">Cancel</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="detailModal">
+  <div class="modal" style="max-width:480px;">
+    <h3 id="detailTitle" style="margin-bottom:12px;"></h3>
+    <div id="detailBody"></div>
+    <button class="btn btn-secondary" onclick="document.getElementById('detailModal').classList.remove('show')" style="margin-top:16px;">Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.addEventListener('error', function(e) {
+  console.error('JS Error:', e.message, e.lineno);
+});
+
+// =============== SUPABASE CONFIG ===============
+// Replace these with your actual Supabase project credentials
+// Get them from: https://app.supabase.com → Project Settings → API
+const SUPABASE_URL = 'https://bwznptbatudqyndrhjuh.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_U_08vXUe_O0W-ovvyBvX_w_5NPMnNb_';
+
+/*
+  SUPABASE TABLE SETUP — run this SQL in your Supabase SQL Editor:
+  
+  CREATE TABLE audits (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    outlet TEXT,
+    auditor TEXT,
+    pic TEXT,
+    audit_date DATE,
+    brand_key TEXT,
+    brand_name TEXT,
+    score_pct INTEGER,
+    total_earned INTEGER,
+    total_max INTEGER,
+    passed BOOLEAN,
+    total_items INTEGER,
+    na_items INTEGER,
+    sections JSONB,
+    auditor_sig TEXT,
+    pic_sig TEXT
+  );
+
+  -- Allow public read/write (for demo). For production, add Row Level Security.
+  ALTER TABLE audits ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY "Allow all" ON audits FOR ALL USING (true) WITH CHECK (true);
+*/
+
+let sbClient = null;
+function getSupabase() {
+  if (!sbClient && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+    const { createClient } = supabase;
+    sbClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return sbClient;
+}
+function supabaseReady() { return SUPABASE_URL !== 'YOUR_SUPABASE_URL'; }
+
+// =============== AUDIT DATA ===============
+const SECTIONS_FOH = [
+  { name: "Non-Negotiables — General", items: [
+    "All switches in the outlet are turned on & devices needed are fully charged",
+    "Furniture is organized neatly",
+    "Entrance of outlet is clean & not obstructed",
+    "All plants are presentable (not dying or poorly arranged)",
+    "Common area:\n• Suitable music is on (background music & volume not intrusive)\n• Chairs & tables are arranged properly, not scattered or mixed\n• All bussing stations are clean & utensils/condiments are fully topped up",
+    "Common area cleanliness:\n• Table / Chairs / Bench / Upholstered furniture\n• Floor / Wall / Ceiling / Door / Lighting",
+    "Outlet odour is neutral",
+    "Weekly Spring Cleaning has been done properly",
+    "Fly Trap check:\n• Sticker pads changed\n• Cleanliness"
+  ]},
+  { name: "Service", items: [
+    "Host is at the main entrance (presentable with proper greeting manner)",
+    "All staff welcome guests in a friendly, poised manner",
+    "All staff are properly groomed & uniform is neat: ironed, free from stains",
+    "Order taking:\n• Item 86 communicated\n• Recommendations on food / dessert / pastry\n• Offer alcohol menu for non-muslims\n• Lift menu from table after order taking",
+    "Service crew has good menu knowledge when asked",
+    "All updated menus are arranged and displayed well; no spoiled ones in use",
+    "Table setting done according to SOP",
+    "Table arrangements during turnovers are done correctly & cleaned in timely manner",
+    "All station leads/floor associates are doing 'Happiness Check' (1-min check) on each table"
+  ]},
+  { name: "Bar", items: [
+    "Bar area is in good condition:\nCheck: Bar / Sink / Fridge / Coffee / Water dispenser / Bins / Microwave / Floor / Lighting",
+    "Bar area is clean:\nCheck: Bar mats / Sink / Fridge / Coffee / Water dispenser / Rubbish bins (not overflowing) / Microwave / Floor / Lighting",
+    "Display and arrangements:\n• All glasses are clean and displayed neatly\n• All glasses are lined on top of bar mats and facing down\n• All condiment containers are stored hygienically",
+    "All fruit juices are fully sliced & prepped in the morning and properly stored in labelled containers",
+    "All opened food items are labelled with expiry dates",
+    "Bar area meets standards; cleaning items are neatly organised or concealed from view",
+    "Fridge odour is neutral",
+    "Bar fridge service:\n• Temperature is updated\n• Service date is updated",
+    "Standing Order Forms are utilised & arranged properly",
+    "All wastages & transferred items are recorded in the provided log book",
+    "Inventory Lists are arranged properly",
+    "All coffee & beverages meet their standards: presentation & garnishing"
+  ]},
+  { name: "Cake Display", items: [
+    "Desserts & pastry quality:\n• Cakes checked regularly for freshness; wastages noted in logbooks\n• Inside & outside chiller mirrors are wiped down properly\n• Cake chiller temperature is monitored",
+    "Neatness and visibility of all cakes & pastries is maintained",
+    "Cake stands are correct and properly placed",
+    "Price tags and dessert labels are displayed properly",
+    "All additional stock is covered with cling wrap and stored neatly in the fridge"
+  ]},
+  { name: "Cashier", items: [
+    "Overall cleanliness at cash drawer; bill folders, credit card machines etc. are organised properly",
+    "Cash drawer amount is tallied",
+    "All pending bills or saved bills are managed correctly"
+  ]},
+  { name: "Organisation", items: [
+    "All stores are properly organised — NOT hoarded or messy",
+    "Report books and files are kept and arranged neatly",
+    "Printed schedule is displayed at outlet (BOH & FOH)",
+    "Updated inventory list is present with updated numbers",
+    "All staff belongings (bags, helmets, etc.) are kept at allocated space",
+    "All counters are clean; takeaway boxes and equipment are arranged properly",
+    "Bottles or juices are placed accordingly and labelled with dates (FIFO: first in, first out)",
+    "Toilet dustbins are clean; tissues & soap are topped up"
+  ]}
+];
+
+const SECTIONS_BOH = [
+  { name: "Kitchen — General", items: [
+    "All chefs are well groomed (nails & hair)",
+    "All chefs are in proper attire (apron, cap, black shoes, black pants)",
+    "Kitchen floor is clean and not obstructed",
+    "Updated SOPs are displayed well",
+    "Weekly spring cleaning has been done properly",
+    "Fly Trap check:\n• Sticker pads changed\n• Cleanliness"
+  ]},
+  { name: "Cooking Area", items: [
+    "Equipment and other items are organised neatly",
+    "Common area:\n• Stations are clean\n• Ducting and kitchen walls are clean",
+    "Odour is neutral (chiller, freezer & grease trap)",
+    "Chiller & freezer service:\n• Temperature updated accordingly\n• Service date updated timely",
+    "All opened food items are labelled:\n• All opened food has a sticker label with date",
+    "Items prepped in the morning and properly stored in labelled containers"
+  ]},
+  { name: "Dish Out Area", items: [
+    "Food presentation meets standards according to SOP",
+    "All condiments are stored in a hygienic manner",
+    "All opened food items are labelled with sticker and date",
+    "Dish out area meets standards: cleaning items are neatly organised or concealed from view",
+    "Chiller and freezer odour is neutral",
+    "Equipment is maintained and kept in good condition",
+    "Chiller & freezer service:\n• Temperature updated accordingly\n• Service date is updated",
+    "Takeaway boxes sufficient for daily operations:\n• Topped up accordingly\n• Inventory is up to date"
+  ]},
+  { name: "Petty Cash", items: [
+    "Petty Cash handling — up to date recording",
+    "PIC is holding the correct cash amount"
+  ]},
+  { name: "Kitchen Organisation", items: [
+    "Rubbish bins are tidy",
+    "Report books and files are arranged in folders and kept neatly",
+    "Staff belongings are NOT in the kitchen area",
+    "Wastage, item transfer, stock count & inventory are recorded",
+    "Report books and files are kept and arranged neatly"
+  ]}
+];
+
+const AUDIT_DATA = {
+  foh: { name: "FOH Audit", sections: SECTIONS_FOH },
+  boh: { name: "BOH Audit", sections: SECTIONS_BOH },
+  all: { name: "Full Audit (FOH + BOH)", sections: [...SECTIONS_FOH, ...SECTIONS_BOH] }
+};
+
+const LOGOS = {
+  industry: 'data:image/png;base64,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',
+  pokok: 'data:image/png;base64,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',
+  ginger: 'data:image/png;base64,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'
+};
+
+document.getElementById('logo-industry').src = LOGOS.industry;
+document.getElementById('logo-pokok').src = LOGOS.pokok;
+document.getElementById('logo-ginger').src = LOGOS.ginger;
+
+// =============== STATE ===============
+let selectedType = 'foh';
+let currentAudit = null;
+const PASS_THRESHOLD = 80;
+
+// =============== INIT ===============
+document.getElementById('auditDate').valueAsDate = new Date();
+updateTypeCounts();
+loadHistory();
+
+document.querySelectorAll('.type-option').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.type-option').forEach(e => e.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedType = el.dataset.type;
+  });
+});
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('view-' + t.dataset.tab).classList.add('active');
+    if (t.dataset.tab === 'history') loadHistory();
+    if (t.dataset.tab === 'dashboard') loadDashboard();
+  });
+});
+
+function updateTypeCounts() {
+  Object.keys(AUDIT_DATA).forEach(k => {
+    const count = AUDIT_DATA[k].sections.reduce((s, x) => s + x.items.length, 0);
+    const el = document.getElementById(k + 'Count');
+    if (el) el.textContent = count + ' items';
+  });
+}
+
+// =============== START AUDIT ===============
+function startAudit() {
+  const outlet = document.getElementById('outletName').value.trim() || 'Outlet';
+  const auditor = document.getElementById('auditBy').value.trim() || 'Auditor';
+  const data = AUDIT_DATA[selectedType];
+
+  currentAudit = {
+    id: Date.now(),
+    type: selectedType,
+    typeName: data.name,
+    outlet, auditor,
+    pic: document.getElementById('picName').value.trim(),
+    date: document.getElementById('auditDate').value || new Date().toISOString().split('T')[0],
+    sections: data.sections.map(s => ({
+      name: s.name,
+      items: s.items.map(t => ({ text: t, score: null, na: false, remarks: '', photos: [] }))
+    })),
+    auditorSig: null, picSig: null, completedAt: null
+  };
+  renderAudit();
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('audit-screen').style.display = 'block';
+  document.getElementById('progressBar').classList.add('show');
+  window.scrollTo(0, 0);
+}
+
+function renderAudit() {
+  const container = document.getElementById('audit-screen');
+  let html = '';
+  currentAudit.sections.forEach((sec, si) => {
+    html += `<div class="section-block"><div class="section-title">${sec.name}</div>`;
+    sec.items.forEach((it, ii) => {
+      const statusClass = it.na ? 'na' : (it.score !== null ? 'scored' : '');
+      html += `
+        <div class="item" id="i_${si}_${ii}">
+          <div class="item-header">
+            <div class="item-num">${ii + 1}.</div>
+            <div class="item-text">${escapeHtml(it.text)}</div>
+            <div class="item-status ${statusClass}" id="status_${si}_${ii}"></div>
+          </div>
+          <div class="score-row">
+            ${[0,1,2,3,4,5].map(n => `<button class="score-btn ${it.score === n && !it.na ? 'selected' : ''}" onclick="setScore(${si},${ii},${n})">${n}</button>`).join('')}
+          </div>
+          <div class="score-labels"><span>0 = Not done</span><span>5 = Excellent</span></div>
+          <button class="na-btn ${it.na ? 'na-selected' : ''}" id="na_${si}_${ii}" onclick="toggleNA(${si},${ii})">
+            ${it.na ? '✓ N/A — Not Applicable' : 'N/A — Not Applicable'}
+          </button>
+          <div class="item-extras">
+            <button class="extra-btn ${it.remarks ? 'has-content' : ''}" onclick="toggleExtras(${si},${ii})" id="rbtn_${si}_${ii}">📝 Remarks ${it.remarks ? '✓' : ''}</button>
+            <button class="extra-btn ${it.photos.length ? 'has-content' : ''}" onclick="askPhotoSource(${si},${ii})" id="pbtn_${si}_${ii}">📷 Photos ${it.photos.length ? '(' + it.photos.length + ')' : ''}</button>
+            <input type="file" id="photoCam_${si}_${ii}" class="photo-input" accept="image/*" capture="environment" multiple onchange="addPhoto(${si},${ii},this)">
+            <input type="file" id="photoGal_${si}_${ii}" class="photo-input" accept="image/*" multiple onchange="addPhoto(${si},${ii},this)">
+          </div>
+          <div class="extras-content" id="extras_${si}_${ii}">
+            <textarea placeholder="Remarks (optional)..." onchange="setRemarks(${si},${ii},this.value)">${escapeHtml(it.remarks)}</textarea>
+            <div class="photo-preview" id="photos_${si}_${ii}"></div>
+          </div>
+        </div>`;
+    });
+    html += '</div>';
+  });
+
+  html += `
+    <div class="section-block">
+      <div class="section-title">Signatures</div>
+      <div class="setup-card">
+        <label>Auditor Signature</label>
+        <div class="sig-wrap"><canvas id="sig-auditor"></canvas></div>
+        <div class="sig-row">
+          <button class="btn btn-secondary" onclick="clearSig('auditor')">Clear</button>
+          <button class="btn btn-primary" onclick="saveSig('auditor')">Save</button>
+        </div>
+      </div>
+      <div class="setup-card">
+        <label>PIC Signature</label>
+        <div class="sig-wrap"><canvas id="sig-pic"></canvas></div>
+        <div class="sig-row">
+          <button class="btn btn-secondary" onclick="clearSig('pic')">Clear</button>
+          <button class="btn btn-primary" onclick="saveSig('pic')">Save</button>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="finishAudit()" style="font-size:16px;padding:16px;">✓ Finish & View Results</button>
+    <button class="btn btn-danger" onclick="cancelAudit()">Cancel Audit</button>
+  `;
+
+  container.innerHTML = html;
+  setTimeout(() => setupSignaturePads(), 50);
+  currentAudit.sections.forEach((sec, si) => {
+    sec.items.forEach((it, ii) => { if (it.photos.length) renderPhotos(si, ii); });
+  });
+  updateProgress();
+}
+
+function escapeHtml(s) {
+  const map = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(s).replace(/[&<>"']/g, c => map[c]);
+}
+
+// =============== ITEM ACTIONS ===============
+function setScore(si, ii, n) {
+  currentAudit.sections[si].items[ii].score = n;
+  currentAudit.sections[si].items[ii].na = false;
+  const itemEl = document.getElementById(`i_${si}_${ii}`);
+  itemEl.querySelectorAll('.score-btn').forEach((b, idx) => b.classList.toggle('selected', idx === n));
+  const naBtn = document.getElementById(`na_${si}_${ii}`);
+  naBtn.classList.remove('na-selected');
+  naBtn.textContent = 'N/A — Not Applicable';
+  const s = document.getElementById(`status_${si}_${ii}`);
+  s.className = 'item-status scored';
+  updateProgress();
+}
+
+function toggleNA(si, ii) {
+  const it = currentAudit.sections[si].items[ii];
+  it.na = !it.na;
+  if (it.na) {
+    it.score = null;
+    document.getElementById(`i_${si}_${ii}`).querySelectorAll('.score-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById(`na_${si}_${ii}`).classList.add('na-selected');
+    document.getElementById(`na_${si}_${ii}`).textContent = '✓ N/A — Not Applicable';
+    document.getElementById(`status_${si}_${ii}`).className = 'item-status na';
+  } else {
+    document.getElementById(`na_${si}_${ii}`).classList.remove('na-selected');
+    document.getElementById(`na_${si}_${ii}`).textContent = 'N/A — Not Applicable';
+    document.getElementById(`status_${si}_${ii}`).className = 'item-status';
+  }
+  updateProgress();
+}
+
+function toggleExtras(si, ii) { document.getElementById(`extras_${si}_${ii}`).classList.toggle('show'); }
+
+function setRemarks(si, ii, v) {
+  currentAudit.sections[si].items[ii].remarks = v;
+  const btn = document.getElementById(`rbtn_${si}_${ii}`);
+  btn.classList.toggle('has-content', !!v);
+  btn.innerHTML = '📝 Remarks ' + (v ? '✓' : '');
+}
+
+function askPhotoSource(si, ii) {
+  const modal = document.getElementById('photoModal');
+  modal.classList.add('show');
+  document.getElementById('photoCamBtn').onclick = () => { modal.classList.remove('show'); document.getElementById(`photoCam_${si}_${ii}`).click(); };
+  document.getElementById('photoGalBtn').onclick = () => { modal.classList.remove('show'); document.getElementById(`photoGal_${si}_${ii}`).click(); };
+  document.getElementById('photoCancelBtn').onclick = () => modal.classList.remove('show');
+}
+
+function addPhoto(si, ii, input) {
+  Array.from(input.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => resizeImage(e.target.result, 800, dataUrl => {
+      currentAudit.sections[si].items[ii].photos.push(dataUrl);
+      renderPhotos(si, ii);
+      updatePhotoBtn(si, ii);
+    });
+    reader.readAsDataURL(file);
+  });
+  input.value = '';
+  document.getElementById(`extras_${si}_${ii}`).classList.add('show');
+}
+
+function resizeImage(dataUrl, maxW, callback) {
+  const img = new Image();
+  img.onload = () => {
+    const ratio = Math.min(maxW / img.width, maxW / img.height, 1);
+    const c = document.createElement('canvas');
+    c.width = img.width * ratio; c.height = img.height * ratio;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    callback(c.toDataURL('image/jpeg', 0.7));
+  };
+  img.src = dataUrl;
+}
+
+function renderPhotos(si, ii) {
+  const photos = currentAudit.sections[si].items[ii].photos;
+  document.getElementById(`photos_${si}_${ii}`).innerHTML = photos.map((p, pi) => `
+    <div class="photo-wrap">
+      <img class="photo-thumb" src="${p}">
+      <button class="photo-remove" onclick="removePhoto(${si},${ii},${pi})">×</button>
+    </div>`).join('');
+}
+
+function removePhoto(si, ii, pi) {
+  currentAudit.sections[si].items[ii].photos.splice(pi, 1);
+  renderPhotos(si, ii);
+  updatePhotoBtn(si, ii);
+}
+
+function updatePhotoBtn(si, ii) {
+  const photos = currentAudit.sections[si].items[ii].photos;
+  const btn = document.getElementById(`pbtn_${si}_${ii}`);
+  btn.classList.toggle('has-content', photos.length > 0);
+  btn.innerHTML = '📷 Photos' + (photos.length ? ' (' + photos.length + ')' : '');
+}
+
+// =============== SIGNATURES ===============
+const sigPads = {};
+function setupSignaturePads() {
+  ['auditor', 'pic'].forEach(role => {
+    const canvas = document.getElementById('sig-' + role);
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = 120 * dpr;
+    canvas.style.height = '120px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    let drawing = false, lastX = 0, lastY = 0;
+    const getPos = e => { const r = canvas.getBoundingClientRect(); const t = e.touches && e.touches[0] ? e.touches[0] : e; return [t.clientX - r.left, t.clientY - r.top]; };
+    const start = e => { e.preventDefault(); e.stopPropagation(); drawing = true; [lastX, lastY] = getPos(e); ctx.beginPath(); ctx.moveTo(lastX, lastY); };
+    const move = e => { if (!drawing) return; e.preventDefault(); e.stopPropagation(); const [x, y] = getPos(e); ctx.lineTo(x, y); ctx.stroke(); [lastX, lastY] = [x, y]; };
+    const end = e => { if (!drawing) return; if (e) { e.preventDefault(); e.stopPropagation(); } drawing = false; };
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); canvas.addEventListener('mouseup', end); canvas.addEventListener('mouseleave', end);
+    canvas.addEventListener('touchstart', start, {passive:false}); canvas.addEventListener('touchmove', move, {passive:false}); canvas.addEventListener('touchend', end, {passive:false});
+    sigPads[role] = { canvas, ctx, dpr };
+  });
+}
+
+function clearSig(role) {
+  const pad = sigPads[role];
+  if (!pad) return;
+  pad.ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+  if (role === 'auditor') currentAudit.auditorSig = null;
+  else currentAudit.picSig = null;
+  showToast('Signature cleared');
+}
+
+function saveSig(role) {
+  const pad = sigPads[role];
+  if (!pad) return;
+  const blank = document.createElement('canvas');
+  blank.width = pad.canvas.width; blank.height = pad.canvas.height;
+  if (pad.canvas.toDataURL() === blank.toDataURL()) { showToast('Please sign before saving'); return; }
+  const data = pad.canvas.toDataURL();
+  if (role === 'auditor') currentAudit.auditorSig = data;
+  else currentAudit.picSig = data;
+  showToast('Signature saved ✓');
+}
+
+// =============== PROGRESS ===============
+function updateProgress() {
+  const all = currentAudit.sections.flatMap(s => s.items);
+  const done = all.filter(i => i.score !== null || i.na).length;
+  const pct = Math.round(done / all.length * 100);
+  document.getElementById('progressText').textContent = `${done} / ${all.length} answered`;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+// =============== FINISH ===============
+function finishAudit() {
+  const all = currentAudit.sections.flatMap(s => s.items);
+  const unscored = all.filter(i => i.score === null && !i.na).length;
+  if (unscored > 0) {
+    showModal('Unscored Items', `${unscored} item(s) have not been scored or marked N/A. Finish anyway? Unscored items will be treated as N/A.`, () => doFinish());
+  } else doFinish();
+}
+
+function doFinish() {
+  // Mark any remaining unscored as na
+  currentAudit.sections.forEach(s => s.items.forEach(it => { if (it.score === null && !it.na) it.na = true; }));
+  currentAudit.completedAt = Date.now();
+
+  // Save to localStorage
+  const all = JSON.parse(localStorage.getItem('audits') || '[]');
+  all.unshift(currentAudit);
+  localStorage.setItem('audits', JSON.stringify(all));
+
+  // Save to Supabase (async, fire and forget with toast)
+  saveToSupabase(currentAudit);
+
+  showResult(currentAudit);
+  document.getElementById('audit-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'block';
+  document.getElementById('progressBar').classList.remove('show');
+  window.scrollTo(0, 0);
+}
+
+async function saveToSupabase(audit) {
+  const sb = getSupabase();
+  if (!sb) return;
+  const r = calculateScore(audit);
+  try {
+    const { error } = await sb.from('audits').insert({
+      outlet: audit.outlet,
+      auditor: audit.auditor,
+      pic: audit.pic || null,
+      audit_date: audit.date,
+      brand_key: audit.type,
+      brand_name: audit.typeName,
+      score_pct: r.pct,
+      total_earned: r.totalEarned,
+      total_max: r.totalMax,
+      passed: r.pass,
+      total_items: r.totalScored + r.totalSkipped,
+      na_items: r.totalSkipped,
+      sections: audit.sections.map(s => ({
+        name: s.name,
+        items: s.items.map(it => ({ text: it.text.split('\n')[0], score: it.score, na: it.na, remarks: it.remarks }))
+      })),
+      auditor_sig: audit.auditorSig || null,
+      pic_sig: audit.picSig || null
+    });
+    if (error) console.warn('Supabase save error:', error.message);
+    else showToast('Saved to database ✓');
+  } catch(e) { console.warn('Supabase error:', e.message); }
+}
+
+function cancelAudit() {
+  showModal('Cancel Audit?', 'All audit data will be lost. Are you sure?', () => {
+    currentAudit = null;
+    document.getElementById('setup-screen').style.display = 'block';
+    document.getElementById('audit-screen').style.display = 'none';
+    document.getElementById('progressBar').classList.remove('show');
+    window.scrollTo(0, 0);
+  });
+}
+
+// =============== SCORE CALCULATION ===============
+function calculateScore(audit) {
+  const result = { sections: [], totalScored: 0, totalMax: 0, totalEarned: 0, totalSkipped: 0 };
+  audit.sections.forEach(sec => {
+    let earned = 0, max = 0, skipped = 0;
+    sec.items.forEach(it => {
+      if (it.na || it.score === null) skipped++;
+      else { earned += it.score; max += 5; }
+    });
+    result.sections.push({ name: sec.name, earned, max, skipped, items: sec.items.length, pct: max ? Math.round(earned / max * 100) : 0 });
+    result.totalEarned += earned;
+    result.totalMax += max;
+    result.totalSkipped += skipped;
+    result.totalScored += sec.items.length - skipped;
+  });
+  result.pct = result.totalMax ? Math.round(result.totalEarned / result.totalMax * 100) : 0;
+  result.pass = result.pct >= PASS_THRESHOLD;
+  return result;
+}
+
+// =============== RESULT SCREEN ===============
+function showResult(audit) {
+  const r = calculateScore(audit);
+  const color = r.pass ? 'var(--green)' : 'var(--red)';
+  const circ = 2 * Math.PI * 60;
+  const offset = circ - (r.pct / 100) * circ;
+  document.getElementById('result-screen').innerHTML = `
+    <div class="result-card">
+      <div style="font-weight:600;margin-bottom:12px;">${audit.outlet}</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">${audit.typeName} · ${audit.date}</div>
+      <div class="score-circle">
+        <svg width="140" height="140">
+          <circle cx="70" cy="70" r="60" stroke="var(--border)" stroke-width="8" fill="none"/>
+          <circle cx="70" cy="70" r="60" stroke="${color}" stroke-width="8" fill="none"
+            stroke-dasharray="${circ}" stroke-dashoffset="${offset}" stroke-linecap="round"/>
+        </svg>
+        <div class="score-num">${r.pct}<span style="font-size:20px;">%</span></div>
+        <div class="score-out">${r.totalEarned} / ${r.totalMax} pts</div>
+      </div>
+      <div class="verdict ${r.pass ? 'pass' : 'fail'}">${r.pass ? '✓ PASS' : '✗ FAIL'}</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">Threshold: ${PASS_THRESHOLD}%${r.totalSkipped ? ' · ' + r.totalSkipped + ' items skipped/N/A' : ''}</div>
+    </div>
+    <div class="result-card breakdown">
+      <div style="font-family:Georgia,serif;font-size:16px;margin-bottom:12px;color:var(--accent);">Breakdown by Section</div>
+      ${r.sections.map(s => `
+        <div class="breakdown-row">
+          <div>
+            <div class="breakdown-cat">${s.name}</div>
+            <div style="font-size:11px;color:var(--text-dim);">${s.earned}/${s.max} pts${s.skipped ? ` · ${s.skipped} N/A` : ''}</div>
+          </div>
+          <div class="breakdown-score" style="color:${s.pct >= PASS_THRESHOLD ? 'var(--green)' : (s.pct >= 60 ? 'var(--yellow)' : 'var(--red)')};">${s.pct}%</div>
+        </div>`).join('')}
+    </div>
+    <button class="btn btn-primary" onclick="exportPDF(${audit.id})">📄 Download PDF Report</button>
+    <button class="btn btn-secondary" onclick="newAudit()">+ New Audit</button>
+  `;
+}
+
+function newAudit() {
+  currentAudit = null;
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'block';
+  document.getElementById('outletName').value = '';
+  document.getElementById('picName').value = '';
+  document.getElementById('auditDate').valueAsDate = new Date();
+  window.scrollTo(0, 0);
+  loadHistory();
+}
+
+// =============== HISTORY ===============
+function loadHistory() {
+  const all = JSON.parse(localStorage.getItem('audits') || '[]');
+  document.getElementById('histCount').textContent = all.length;
+  const list = document.getElementById('history-list');
+  if (all.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div><div>No audit history yet.<br>Start your first audit!</div></div>`;
+    return;
+  }
+  list.innerHTML = all.map(a => {
+    const r = calculateScore(a);
+    const d = new Date(a.completedAt || a.id);
+    return `<div class="history-item" onclick="viewHistory(${a.id})">
+      <div class="history-top">
+        <div class="history-outlet">${escapeHtml(a.outlet)}</div>
+        <div class="verdict ${r.pass ? 'pass' : 'fail'}" style="padding:3px 10px;font-size:11px;">${r.pct}%</div>
+      </div>
+      <div class="history-meta">${a.typeName} · ${d.toLocaleDateString()} · ${escapeHtml(a.auditor)}</div>
+    </div>`;
+  }).join('') + `<button class="btn btn-danger" onclick="clearHistory()" style="margin-top:16px;">Clear All History</button>`;
+}
+
+function viewHistory(id) {
+  const all = JSON.parse(localStorage.getItem('audits') || '[]');
+  const audit = all.find(a => a.id === id);
+  if (!audit) return;
+  currentAudit = audit;
+  showResult(audit);
+  document.querySelector('.tab[data-tab="new"]').click();
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('audit-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'block';
+}
+
+function clearHistory() {
+  showModal('Clear All History?', 'All local audit data will be deleted. Database records are unaffected.', () => {
+    localStorage.removeItem('audits');
+    loadHistory();
+    showToast('History cleared');
+  });
+}
+
+// =============== DASHBOARD ===============
+function scoreColor(pct) {
+  if (pct >= 80) return 'var(--green)';
+  if (pct >= 60) return 'var(--yellow)';
+  return 'var(--red)';
+}
+
+async function loadDashboard() {
+  const container = document.getElementById('dashboard-content');
+
+  if (!supabaseReady()) {
+    const all = JSON.parse(localStorage.getItem('audits') || '[]');
+    const pass = all.filter(a => calculateScore(a).pass).length;
+    const avg = all.length ? Math.round(all.reduce((s,a) => s + calculateScore(a).pct, 0) / all.length) : 0;
+
+    container.innerHTML = `
+      <div class="dash-header">
+        <div>
+          <div class="dash-title">Audit Dashboard</div>
+          <div class="dash-subtitle">Local data only — Supabase not connected</div>
+        </div>
+      </div>
+      <div class="setup-banner">
+        <strong>⚙️ Connect Supabase to sync across devices</strong>
+        <div style="margin-top:10px;font-size:12px;color:var(--text-dim);">Replace <code>YOUR_SUPABASE_URL</code> and <code>YOUR_SUPABASE_ANON_KEY</code> in the HTML file with your project credentials.</div>
+      </div>
+      <div class="dash-stats">
+        <div class="stat-card total">
+          <div class="stat-num">${all.length}</div>
+          <div class="stat-label">Total Audits</div>
+        </div>
+        <div class="stat-card passed">
+          <div class="stat-num green">${pass}</div>
+          <div class="stat-label">Passed</div>
+        </div>
+        <div class="stat-card avg">
+          <div class="stat-num blue">${avg}%</div>
+          <div class="stat-label">Avg Score</div>
+        </div>
+      </div>
+      ${all.length === 0
+        ? '<div class="empty-dash"><div class="big-icon">📋</div><p>No audits yet. Complete your first audit to see results here.</p></div>'
+        : renderLocalTable(all)
+      }`;
+    window._localData = all;
+    return;
+  }
+
+  container.innerHTML = '<div class="empty-dash"><div class="big-icon" style="font-size:32px;animation:spin 1s linear infinite;">⟳</div><p>Loading dashboard...</p></div>';
+
+  try {
+    const sb = getSupabase();
+    const { data, error } = await sb.from('audits').select('*').order('created_at', { ascending: false }).limit(200);
+    if (error) throw error;
+
+    const pass = data.filter(a => a.passed).length;
+    const fail = data.length - pass;
+    const avg = data.length ? Math.round(data.reduce((s,a) => s + a.score_pct, 0) / data.length) : 0;
+    const types = [...new Set(data.map(a => a.brand_key).filter(Boolean))];
+
+    container.innerHTML = `
+      <div class="dash-header">
+        <div>
+          <div class="dash-title">Audit Dashboard</div>
+          <div class="dash-subtitle">${data.length} records from database</div>
+        </div>
+        <div class="dash-actions">
+          <button class="btn btn-secondary btn-sm" onclick="loadDashboard()">↻ Refresh</button>
+        </div>
+      </div>
+
+      <div class="dash-stats">
+        <div class="stat-card total">
+          <div class="stat-num">${data.length}</div>
+          <div class="stat-label">Total Audits</div>
+        </div>
+        <div class="stat-card passed">
+          <div class="stat-num green">${pass}</div>
+          <div class="stat-label">Passed</div>
+        </div>
+        <div class="stat-card avg">
+          <div class="stat-num blue">${avg}%</div>
+          <div class="stat-label">Avg Score</div>
+        </div>
+      </div>
+
+      <div class="dash-filters">
+        <select id="filterType" onchange="filterDashTable()">
+          <option value="">All Types</option>
+          ${types.map(t => '<option value="' + t + '">' + t.toUpperCase() + '</option>').join('')}
+        </select>
+        <select id="filterResult" onchange="filterDashTable()">
+          <option value="">All Results</option>
+          <option value="pass">Pass Only</option>
+          <option value="fail">Fail Only</option>
+        </select>
+        <input type="text" id="filterSearch" placeholder="🔍 Search outlet or auditor..." oninput="filterDashTable()">
+      </div>
+
+      <div id="dashTableWrap">${renderDashTable(data)}</div>
+    `;
+    window._dashData = data;
+  } catch(e) {
+    container.innerHTML = '<div class="empty-dash"><div class="big-icon">⚠️</div><p>Error: ' + e.message + '</p></div>';
+  }
+}
+
+function renderDashTable(data) {
+  if (!data || data.length === 0) {
+    return '<div class="empty-dash"><div class="big-icon">🔍</div><p>No audits match your filters.</p></div>';
+  }
+  return `
+    <div class="dash-table-wrap">
+      <table class="dash-table">
+        <thead><tr>
+          <th>Outlet</th>
+          <th>Type</th>
+          <th>Date</th>
+          <th>Auditor</th>
+          <th>Score</th>
+          <th>Result</th>
+          <th>PDF</th>
+        </tr></thead>
+        <tbody>
+          ${data.map(a => {
+            const color = scoreColor(a.score_pct);
+            return `<tr onclick="showDashDetail('${a.id}')">
+              <td><strong>${escapeHtml(a.outlet || '-')}</strong></td>
+              <td><span style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;">${escapeHtml(a.brand_key || '-')}</span></td>
+              <td style="color:var(--text-dim);font-size:12px;">${a.audit_date || '-'}</td>
+              <td style="font-size:12px;">${escapeHtml(a.auditor || '-')}</td>
+              <td>
+                <span style="font-weight:700;color:${color};">${a.score_pct}%</span>
+                <div class="score-bar-wrap"><div class="score-bar-fill" style="width:${a.score_pct}%;background:${color};"></div></div>
+              </td>
+              <td><span class="badge ${a.passed ? 'badge-pass' : 'badge-fail'}">${a.passed ? 'PASS' : 'FAIL'}</span></td>
+              <td onclick="event.stopPropagation()">
+                <button class="dl-btn" onclick="exportPDFFromDash('${a.id}')">⬇ PDF</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderLocalTable(data) {
+  return `
+    <div class="dash-table-wrap">
+      <table class="dash-table">
+        <thead><tr>
+          <th>Outlet</th><th>Type</th><th>Date</th><th>Score</th><th>Result</th><th>PDF</th>
+        </tr></thead>
+        <tbody>
+          ${data.map(a => {
+            const r = calculateScore(a);
+            const color = scoreColor(r.pct);
+            return `<tr onclick="showLocalDetail(${a.id})">
+              <td><strong>${escapeHtml(a.outlet)}</strong></td>
+              <td><span style="font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;">${escapeHtml(a.type || '-')}</span></td>
+              <td style="color:var(--text-dim);font-size:12px;">${a.date}</td>
+              <td>
+                <span style="font-weight:700;color:${color};">${r.pct}%</span>
+                <div class="score-bar-wrap"><div class="score-bar-fill" style="width:${r.pct}%;background:${color};"></div></div>
+              </td>
+              <td><span class="badge ${r.pass ? 'badge-pass' : 'badge-fail'}">${r.pass ? 'PASS' : 'FAIL'}</span></td>
+              <td onclick="event.stopPropagation()">
+                <button class="dl-btn" onclick="exportPDF(${a.id})">⬇ PDF</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function filterDashTable() {
+  const type   = document.getElementById('filterType') ? document.getElementById('filterType').value : '';
+  const result = document.getElementById('filterResult').value;
+  const search = document.getElementById('filterSearch').value.toLowerCase();
+  let filtered = (window._dashData || []).filter(a => {
+    if (type   && a.brand_key !== type) return false;
+    if (result === 'pass' && !a.passed) return false;
+    if (result === 'fail' && a.passed)  return false;
+    if (search && !(a.outlet || '').toLowerCase().includes(search) && !(a.auditor || '').toLowerCase().includes(search)) return false;
+    return true;
+  });
+  document.getElementById('dashTableWrap').innerHTML = renderDashTable(filtered);
+}
+
+async function showDashDetail(id) {
+  const a = (window._dashData || []).find(x => x.id === id);
+  if (!a) return;
+  const color = scoreColor(a.score_pct);
+
+  document.getElementById('detailTitle').textContent = a.outlet + ' — ' + (a.audit_date || '');
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-score-box">
+      <div class="detail-pct" style="color:${color};">${a.score_pct}%</div>
+      <div class="detail-meta">
+        <div class="dlabel">Result</div>
+        <div class="dvalue"><span class="badge ${a.passed ? 'badge-pass' : 'badge-fail'}">${a.passed ? 'PASS' : 'FAIL'}</span></div>
+        <div class="dlabel" style="margin-top:8px;">Points</div>
+        <div class="dvalue">${a.total_earned} / ${a.total_max}</div>
+      </div>
+      <div class="detail-meta">
+        <div class="dlabel">Type</div>
+        <div class="dvalue">${escapeHtml(a.brand_name || a.brand_key || '-')}</div>
+        <div class="dlabel" style="margin-top:8px;">Auditor</div>
+        <div class="dvalue">${escapeHtml(a.auditor || '-')}${a.pic ? ' / ' + escapeHtml(a.pic) : ''}</div>
+      </div>
+    </div>
+
+    ${a.sections ? (() => {
+      // Section score bars
+      const secBars = a.sections.map(s => {
+        const earned = s.items.filter(it => !it.na && it.score !== null).reduce((t,it) => t + it.score, 0);
+        const max = s.items.filter(it => !it.na && it.score !== null).length * 5;
+        const pct = max ? Math.round(earned / max * 100) : 0;
+        const c = scoreColor(pct);
+        return '<div class="section-bar-row">'
+          + '<div class="section-bar-header"><span>' + escapeHtml(s.name) + '</span><span style="color:' + c + ';">' + pct + '%</span></div>'
+          + '<div class="section-bar-track"><div class="section-bar-fill" style="width:' + pct + '%;background:' + c + ';"></div></div>'
+          + '</div>';
+      }).join('');
+
+      // Item details toggle
+      const itemDetails = a.sections.map(s =>
+        '<div style="margin-bottom:12px;">'
+        + '<div style="font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:4px;">' + escapeHtml(s.name) + '</div>'
+        + s.items.map(it =>
+          '<div class="item-row">'
+          + '<div class="item-row-text">' + escapeHtml(it.text.split("\n")[0].substring(0,80)) + '</div>'
+          + '<div class="item-row-score" style="color:' + (it.na ? 'var(--yellow)' : scoreColor(it.score !== null ? Math.round(it.score/5*100) : 0)) + ';">'
+          + (it.na ? 'N/A' : (it.score !== null ? it.score + '/5' : '—'))
+          + '</div></div>'
+        ).join('')
+        + '</div>'
+      ).join('');
+
+      return secBars
+        + '<div style="margin:14px 0 8px;font-weight:600;font-size:13px;">Item Breakdown</div>'
+        + itemDetails;
+    })() : '<div style="color:var(--text-dim);font-size:13px;">Section details not available for this record.</div>'}
+
+    <button class="btn btn-primary btn-sm" style="margin-top:16px;width:100%;" onclick="exportPDFFromDash('${a.id}')">⬇ Download PDF Report</button>
+  `;
+  document.getElementById('detailModal').classList.add('show');
+}
+
+function showLocalDetail(id) {
+  const all = JSON.parse(localStorage.getItem('audits') || '[]');
+  const a = all.find(x => x.id === id);
+  if (!a) return;
+  currentAudit = a;
+  showResult(a);
+  document.querySelector('.tab[data-tab="new"]').click();
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('audit-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'block';
+}
+
+function exportPDFFromDash(id) {
+  // Try localStorage first (has full data with photos/sigs)
+  const local = JSON.parse(localStorage.getItem('audits') || '[]');
+  const localAudit = local.find(a => String(a.id) === String(id));
+  if (localAudit) { exportPDF(localAudit.id); return; }
+
+  // Fall back to Supabase data (no photos/sigs but has sections)
+  const a = (window._dashData || []).find(x => x.id === id);
+  if (!a) { showToast('Audit data not found'); return; }
+
+  // Build a compatible audit object from Supabase data
+  const fakeAudit = {
+    id: a.id,
+    type: a.brand_key,
+    typeName: a.brand_name || a.brand_key,
+    outlet: a.outlet,
+    auditor: a.auditor,
+    pic: a.pic,
+    date: a.audit_date,
+    sections: (a.sections || []).map(s => ({
+      name: s.name,
+      items: s.items.map(it => ({
+        text: it.text, score: it.score, na: it.na, remarks: it.remarks || '', photos: []
+      }))
+    })),
+    auditorSig: a.auditor_sig || null,
+    picSig: a.pic_sig || null
+  };
+  exportPDF_obj(fakeAudit);
+}
+
+// =============== PDF EXPORT ===============
+function exportPDF(id) {
+  const all = JSON.parse(localStorage.getItem('audits') || '[]');
+  const audit = all.find(a => a.id === id);
+  if (!audit) return;
+  exportPDF_obj(audit);
+}
+
+function exportPDF_obj(audit) {
+  const r = calculateScore(audit);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const pageW = doc.internal.pageSize.getWidth();
+  let y = 15;
+
+  try { doc.addImage(LOGOS.industry, 'PNG', pageW/2 - 25, 12, 50, 14); } catch(e) {}
+  try { doc.addImage(LOGOS.pokok, 'PNG', 20, 13, 12, 12); } catch(e) {}
+  try { doc.addImage(LOGOS.ginger, 'PNG', pageW-32, 13, 12, 12); } catch(e) {}
+  y = 32;
+
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+  doc.text(audit.typeName.toUpperCase(), pageW/2, y, {align:'center'}); y += 6;
+  doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+  doc.setDrawColor(180); doc.line(15, y, pageW-15, y); y += 6;
+  doc.text(`Outlet: ${audit.outlet}`, 15, y); doc.text(`Date: ${audit.date}`, pageW-15, y, {align:'right'}); y += 6;
+  doc.text(`Auditor: ${audit.auditor}`, 15, y);
+  if (audit.pic) doc.text(`PIC: ${audit.pic}`, pageW-15, y, {align:'right'}); y += 8;
+
+  doc.setDrawColor(0);
+  doc.setFillColor(r.pass ? 220 : 250, r.pass ? 250 : 220, r.pass ? 220 : 220);
+  doc.rect(15, y, pageW-30, 24, 'FD');
+  doc.setFontSize(22); doc.setFont('helvetica', 'bold');
+  doc.text(`${r.pct}%`, 25, y+16);
+  doc.setFontSize(11);
+  doc.text(`${r.totalEarned} / ${r.totalMax} pts`, 60, y+12);
+  doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+  doc.text(`Threshold: ${PASS_THRESHOLD}%`, 60, y+18);
+  doc.setFontSize(14); doc.setFont('helvetica', 'bold');
+  doc.text(r.pass ? 'PASS' : 'FAIL', pageW-25, y+16, {align:'right'}); y += 30;
+
+  doc.autoTable({
+    startY: y,
+    head: [['Section', 'Score', 'Items', '%']],
+    body: r.sections.map(s => [s.name, `${s.earned}/${s.max}`, s.items - s.skipped, s.pct + '%']),
+    theme: 'striped', headStyles: {fillColor:[60,60,60]}, styles: {fontSize:9}
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  audit.sections.forEach(sec => {
+    if (y > 250) { doc.addPage(); y = 15; }
+    doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(180,100,30);
+    doc.text(sec.name.toUpperCase(), 15, y); doc.setTextColor(0); y += 2;
+    doc.autoTable({
+      startY: y+2,
+      head: [['#', 'Inspection Item', 'Score', 'Remarks']],
+      body: sec.items.map((it, i) => [i+1, it.text.split('\n')[0].substring(0,70), it.na ? 'N/A' : (it.score === null ? '-' : it.score), (it.remarks||''). substring(0,50)]),
+      theme: 'grid', headStyles:{fillColor:[80,80,80],fontSize:9}, styles:{fontSize:8,cellPadding:2},
+      columnStyles:{0:{cellWidth:8},2:{cellWidth:14,halign:'center'},3:{cellWidth:50}}
+    });
+    y = doc.lastAutoTable.finalY + 5;
+  });
+
+  const photoItems = audit.sections.flatMap((sec, si) =>
+    sec.items.map((it, ii) => ({section:sec.name, num:ii+1, text:it.text, photos:it.photos}))
+  ).filter(x => x.photos && x.photos.length);
+
+  if (photoItems.length) {
+    doc.addPage(); y = 15;
+    doc.setFontSize(13); doc.setFont('helvetica', 'bold');
+    doc.text('Photo Evidence', pageW/2, y, {align:'center'}); y += 8;
+    photoItems.forEach(item => {
+      if (y > 230) { doc.addPage(); y = 15; }
+      doc.setFontSize(9); doc.setFont('helvetica', 'bold');
+      doc.text(`${item.section} — Item ${item.num}`, 15, y); y += 4;
+      doc.setFont('helvetica', 'normal');
+      const txtLines = doc.splitTextToSize(item.text.replace(/\n/g,' '), pageW-30);
+      doc.text(txtLines.slice(0,2), 15, y); y += txtLines.length > 1 ? 8 : 5;
+      let x = 15;
+      item.photos.forEach(p => {
+        if (x+45 > pageW-15) { x = 15; y += 50; }
+        if (y > 250) { doc.addPage(); y = 15; x = 15; }
+        try { doc.addImage(p, 'JPEG', x, y, 40, 40); } catch(e) {}
+        x += 45;
+      });
+      y += 50;
+    });
+  }
+
+  if (audit.auditorSig || audit.picSig) {
+    if (y > 200) { doc.addPage(); y = 15; } else y += 10;
+    doc.setFontSize(11); doc.setFont('helvetica', 'bold');
+    doc.text('Signatures', 15, y); y += 8;
+    if (audit.auditorSig) {
+      doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+      doc.text(`Auditor: ${audit.auditor}`, 15, y);
+      try { doc.addImage(audit.auditorSig, 'PNG', 15, y+2, 60, 25); } catch(e) {}
+    }
+    if (audit.picSig) {
+      doc.text(`PIC: ${audit.pic || 'N/A'}`, pageW-75, y);
+      try { doc.addImage(audit.picSig, 'PNG', pageW-75, y+2, 60, 25); } catch(e) {}
+    }
+  }
+
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150);
+    doc.text(`Page ${i} of ${pages}`, pageW/2, doc.internal.pageSize.getHeight()-8, {align:'center'});
+  }
+  doc.save(`Audit_${audit.outlet.replace(/\s+/g,'_')}_${audit.date}.pdf`);
+  showToast('PDF downloaded ✓');
+}
+
+// =============== HELPERS ===============
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showModal(title, text, onOk) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalText').textContent = text;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('modalOk').onclick = () => { document.getElementById('modal').classList.remove('show'); onOk(); };
+  document.getElementById('modalCancel').onclick = () => document.getElementById('modal').classList.remove('show');
+}
+</script>
+</body>
+</html>
